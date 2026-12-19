@@ -6,13 +6,13 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>GpuiExample</string>
+    <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.gpui.mobile.example</string>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>GPUI iOS</string>
+    <string>Gasho PoC</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -60,16 +60,5 @@
     <string>This app needs access to the camera to take photos and videos.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>This app needs access to the microphone to record video with audio.</string>
-    <key>CFBundleURLTypes</key>
-    <array>
-        <dict>
-            <key>CFBundleURLName</key>
-            <string>dev.gpui.mobile.example</string>
-            <key>CFBundleURLSchemes</key>
-            <array>
-                <string>gpui</string>
-            </array>
-        </dict>
-    </array>
 </dict>
 </plist>

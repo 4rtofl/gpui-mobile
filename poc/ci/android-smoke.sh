@@ -3,6 +3,11 @@
 # shows: a screenshot, the memory, and the log. Fails if the app is not running
 # after the wait.
 #
+# Then changes the font scale, which Android handles by relaunching the
+# activity (fontScale is not in the manifest's configChanges), and records
+# whether the app survives that. The result is in android-relaunch.txt; it
+# does not fail the job.
+#
 #   android-smoke.sh <app-debug.apk> <output folder>
 set -uo pipefail
 apk="$1"
@@ -19,6 +24,10 @@ adb wait-for-device
 } > "$out/android-device.txt"
 
 adb install -r "$apk"
+# Right after an install, Android may relaunch the new app's activity once
+# (its asset paths change). Wait that out, so this first check is about a
+# plain start.
+sleep 20
 adb logcat -c
 adb shell am start -W -n "$pkg/dev.gpui.mobile.GpuiActivity"
 sleep 30
@@ -33,3 +42,23 @@ else
   echo "not running after 30 s" | tee "$out/android-pid.txt"
   exit 1
 fi
+
+# Relaunch: a font scale change recreates the activity.
+adb logcat -c
+adb shell settings put system font_scale 1.15
+sleep 20
+adb exec-out screencap -p > "$out/android-after-font-scale.png"
+adb logcat -d -v time > "$out/android-logcat-relaunch.txt"
+adb shell settings put system font_scale 1.0
+{
+  if adb shell pidof "$pkg" > /dev/null; then
+    echo "process: running (pid $(adb shell pidof "$pkg"))"
+  else
+    echo "process: not running"
+  fi
+  echo "activities resumed:"
+  adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | head -3
+  echo "poc log:"
+  grep -E 'gasho-poc' "$out/android-logcat-relaunch.txt" | grep -E 'MainEvent|PANIC|started|duplicate' | head -20
+} > "$out/android-relaunch.txt" 2>&1
+cat "$out/android-relaunch.txt"

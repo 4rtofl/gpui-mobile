@@ -112,5 +112,9 @@ targets:
           echo "Building gasho-mobile-poc for ${RUST_TARGET} (${CONFIGURATION}) ${CARGO_FLAGS}"
           rustup target add "${RUST_TARGET}" 2>/dev/null || true
           cargo build --lib --target "${RUST_TARGET}" ${CARGO_FLAGS}
+        # Tells Xcode the script makes the library it links, so that a clean
+        # build does not fail with "Build input file cannot be found".
+        outputFiles:
+          - "$(POC_STATIC_LIB)"
         shell: /bin/bash
         basedOnDependencyAnalysis: false

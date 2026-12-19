@@ -119,6 +119,7 @@ jobs:
       - name: Build with `set_app_callback_with_assets`
         working-directory: poc/ios
         run: |
+          (cd .. && cargo build --lib --target aarch64-apple-ios-sim)
           xcodebuild -project GashoPoc.xcodeproj -scheme GashoPoc -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/with-assets CODE_SIGNING_ALLOWED=NO build
@@ -126,6 +127,7 @@ jobs:
       - name: Build with `set_app_callback` (no asset source)
         working-directory: poc/ios
         run: |
+          (cd .. && cargo build --lib --target aarch64-apple-ios-sim --features no-assets)
           xcodebuild -project GashoPoc.xcodeproj -scheme GashoPoc -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/no-assets CODE_SIGNING_ALLOWED=NO \
