@@ -150,7 +150,7 @@ impl Render for Poc {
                     .child(
                         Button::new("send")
                             .label("送信")
-                            .left_icon(Icon::new(IconName::Send).size(px(16.)))
+                            .left_icon(Icon::new(IconName::Send).size(px(16.)).color(gpui::white()))
                             .on_click(cx.listener(|this, _, _, cx| this.send(cx))),
                     )
                     .when(cfg!(target_os = "ios"), |row| {

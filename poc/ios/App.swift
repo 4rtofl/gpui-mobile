@@ -27,46 +27,58 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 /// UIKit owns this view's frame; GPUI owns only the content rendered inside it.
 final class GPUIView: UIView {
-    private let gpuiWindow: UnsafeMutableRawPointer
-    let contentController: UIViewController
+    private var gpuiWindow: UnsafeMutableRawPointer?
+    private var contentController: UIViewController?
 
     override init(frame: CGRect) {
         gpui_ios_set_embedded()
         gpui_ios_register_app()
         gpui_ios_run_demo()
-        guard let window = gpui_ios_get_window(),
-              let controller = gpui_ios_view_controller(window) else {
-            fatalError("Could not create the GPUI view")
-        }
-        gpuiWindow = window
-        contentController = Unmanaged<UIViewController>.fromOpaque(controller).takeUnretainedValue()
         super.init(frame: frame)
         clipsToBounds = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }
 
-    func attach(to parent: UIViewController) {
-        parent.addChild(contentController)
-        addSubview(contentController.view)
-        contentController.didMove(toParent: parent)
+    /// Since gpui 0.3.0, `cx.open_window` returns a `Task`: GPUI opens the
+    /// window from the main queue after `gpui_ios_run_demo` returns, so
+    /// `gpui_ios_get_window` is still null here. Try again on the next turns
+    /// of the main queue until the window exists.
+    func attach(to parent: UIViewController, attempt: Int = 0) {
+        guard let window = gpui_ios_get_window(),
+              let controller = gpui_ios_view_controller(window) else {
+            guard attempt < 120 else { fatalError("GPUI did not open a window") }
+            DispatchQueue.main.async { self.attach(to: parent, attempt: attempt + 1) }
+            return
+        }
+        NSLog("gasho-poc: GPUI window attached after %d main-queue turn(s)", attempt)
+        gpuiWindow = window
+        let content = Unmanaged<UIViewController>.fromOpaque(controller).takeUnretainedValue()
+        contentController = content
+        parent.addChild(content)
+        addSubview(content.view)
+        content.didMove(toParent: parent)
+        setNeedsLayout()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width > 0, bounds.height > 0,
-              contentController.view.frame != bounds else { return }
+        guard let gpuiWindow, let content = contentController,
+              bounds.width > 0, bounds.height > 0,
+              content.view.frame != bounds else { return }
         // Publish the new geometry and its rendered content together, so that
         // Core Animation does not stretch the previous drawable.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        contentController.view.frame = bounds
+        content.view.frame = bounds
         gpui_ios_layout_view(gpuiWindow)
         drawFrame()
         CATransaction.commit()
     }
 
-    func drawFrame() { _ = gpui_ios_request_frame(gpuiWindow) }
+    func drawFrame() {
+        if let gpuiWindow { _ = gpui_ios_request_frame(gpuiWindow) }
+    }
 }
 
 final class PocController: UIViewController {

@@ -147,3 +147,57 @@ jobs:
           name: gasho-poc-ios-run
           path: out/
           retention-days: 30
+
+  ios-example:
+    name: iOS (upstream example, unchanged, on a simulator)
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      # The fork's main is upstream's main as it is.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: upstream
+
+      - uses: actions/checkout@v7
+        with:
+          path: poc-branch
+
+      - name: Install Rust toolchain + iOS simulator target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream/example
+
+      - name: Install XcodeGen
+        run: which xcodegen || brew install xcodegen
+
+      - name: Build the example's Rust library
+        working-directory: upstream/example
+        run: |
+          git -C .. log --oneline -1
+          cargo build --lib --target aarch64-apple-ios-sim
+
+      - name: Build the example app
+        working-directory: upstream/example/ios
+        run: |
+          xcodegen generate
+          xcodebuild -project GpuiExample.xcodeproj -scheme GpuiExample -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_USER_SCRIPT_SANDBOXING=NO build
+
+      - name: Start it on a simulator
+        run: |
+          bash poc-branch/poc/ci/ios-example-smoke.sh \
+            upstream/example/ios/build/Build/Products/Debug-iphonesimulator/GpuiExample.app out
+
+      - name: Upload the screenshot and console
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: upstream-example-ios-run
+          path: out/
+          retention-days: 30
