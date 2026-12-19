@@ -1,0 +1,147 @@
+name: PoC — EGPUI on emulator and simulator
+
+# Builds poc/ (Gasho's proof of concept) for Android and iOS, starts it on an
+# Android emulator and an iOS simulator, and uploads the APK, screenshots,
+# memory and logs as artifacts.
+
+on:
+  push:
+    branches: ["poc/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  android:
+    name: Android (APK + emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain + Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: poc
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build the Rust library (arm64-v8a, x86_64)
+        working-directory: poc
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
+          cargo ndk -t arm64-v8a -t x86_64 -P 31 \
+            -o android/gradle/app/src/main/jniLibs build --release
+          ls -la android/gradle/app/src/main/jniLibs/*/
+
+      - name: Assemble the APK
+        working-directory: poc/android/gradle
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: gasho-poc-android-apk
+          path: poc/android/gradle/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the PoC on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash poc/ci/android-smoke.sh poc/android/gradle/app/build/outputs/apk/debug/app-debug.apk out
+
+      - name: Upload screenshots, memory and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gasho-poc-android-run
+          path: out/
+          retention-days: 30
+
+  ios:
+    name: iOS (simulator)
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain + iOS simulator target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: poc
+
+      - name: Install XcodeGen
+        run: which xcodegen || brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: poc/ios
+        run: xcodegen generate
+
+      - name: Build with `set_app_callback_with_assets`
+        working-directory: poc/ios
+        run: |
+          xcodebuild -project GashoPoc.xcodeproj -scheme GashoPoc -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/with-assets CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build with `set_app_callback` (no asset source)
+        working-directory: poc/ios
+        run: |
+          xcodebuild -project GashoPoc.xcodeproj -scheme GashoPoc -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/no-assets CODE_SIGNING_ALLOWED=NO \
+            POC_CARGO_FEATURES=no-assets build
+
+      - name: Start both builds on a simulator
+        run: |
+          bash poc/ci/ios-smoke.sh \
+            poc/ios/build/with-assets/Build/Products/Debug-iphonesimulator/GashoPoc.app \
+            poc/ios/build/no-assets/Build/Products/Debug-iphonesimulator/GashoPoc.app \
+            out
+
+      - name: Upload screenshots, memory and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gasho-poc-ios-run
+          path: out/
+          retention-days: 30
