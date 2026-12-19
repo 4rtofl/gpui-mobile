@@ -112,6 +112,10 @@ jobs:
       - name: Install XcodeGen
         run: which xcodegen || brew install xcodegen
 
+      - name: Patch wgpu-hal for the simulator (gfx-rs/wgpu#11504)
+        working-directory: poc
+        run: bash ci/patch-wgpu-hal-sim.sh
+
       - name: Generate the Xcode project
         working-directory: poc/ios
         run: xcodegen generate
