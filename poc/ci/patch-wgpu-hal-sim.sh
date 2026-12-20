@@ -2,10 +2,10 @@
 # CI only: wgpu-hal 31.0.1 aborts on the iOS Simulator in its render ICB
 # probe (gfx-rs/wgpu#11504, fixed on trunk by gfx-rs/wgpu#11209; the v31
 # backport, gfx-rs/wgpu#11365, is not released yet). Copy wgpu-hal 31.0.1
-# from the registry, apply the backport's two lines, and patch poc/ to use
-# the copy.
+# from the registry, apply the backport's two lines, and patch the crate in
+# the current folder to use the copy.
 #
-#   patch-wgpu-hal-sim.sh   (run in poc/)
+#   patch-wgpu-hal-sim.sh   (run in poc/ or example/)
 set -euo pipefail
 cargo fetch --target aarch64-apple-ios-sim > /dev/null
 src=$(ls -d "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/wgpu-hal-31.0.1 | head -1)

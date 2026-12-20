@@ -153,14 +153,19 @@ jobs:
           retention-days: 30
 
   ios-example:
-    name: iOS (upstream example, unchanged, on a simulator)
+    name: iOS example on a simulator (${{ matrix.ref }})
     runs-on: macos-15
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # main is upstream's main as it is. The other ref is main plus the fix
+        # for itsbalamurali/gpui-mobile#120. example/ is the same in both.
+        ref: [main, ios-launch-window-before-return]
     steps:
-      # The fork's main is upstream's main as it is.
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ matrix.ref }}
           path: upstream
 
       - uses: actions/checkout@v7
@@ -178,6 +183,10 @@ jobs:
 
       - name: Install XcodeGen
         run: which xcodegen || brew install xcodegen
+
+      - name: Patch wgpu-hal for the simulator (gfx-rs/wgpu#11504)
+        working-directory: upstream/example
+        run: bash ../../poc-branch/poc/ci/patch-wgpu-hal-sim.sh
 
       - name: Build the example's Rust library
         working-directory: upstream/example
@@ -202,6 +211,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: upstream-example-ios-run
+          name: example-ios-run-${{ matrix.ref }}
           path: out/
           retention-days: 30
