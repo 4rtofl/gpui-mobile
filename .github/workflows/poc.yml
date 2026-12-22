@@ -2,12 +2,19 @@ name: PoC — EGPUI on emulator and simulator
 
 # Builds poc/ (Gasho's proof of concept) for Android and iOS, starts it on an
 # Android emulator and an iOS simulator, and uploads the APK, screenshots,
-# memory and logs as artifacts.
+# memory and logs as artifacts. It also starts upstream's example app on main
+# and on a branch with a fix, to compare the two.
 
 on:
   push:
     branches: ["poc/**"]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Run only the jobs for one platform
+        type: choice
+        options: [all, android, ios]
+        default: all
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,6 +27,7 @@ env:
 jobs:
   android:
     name: Android (APK + emulator)
+    if: github.event_name != 'workflow_dispatch' || inputs.only != 'ios'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -95,6 +103,7 @@ jobs:
 
   ios:
     name: iOS (simulator)
+    if: github.event_name != 'workflow_dispatch' || inputs.only != 'android'
     runs-on: macos-15
     timeout-minutes: 75
     steps:
@@ -152,8 +161,104 @@ jobs:
           path: out/
           retention-days: 30
 
+  android-example:
+    name: Android example on an emulator (${{ matrix.ref }})
+    if: github.event_name != 'workflow_dispatch' || inputs.only != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # main is upstream's main as it is: a relaunched activity panics there
+          # (itsbalamurali/gpui-mobile#121), so that run only records. The other
+          # ref is main plus the fix. example/ is the same in both.
+          - ref: main
+            expect: record
+          - ref: android-activity-relaunch
+            expect: survive
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          path: upstream
+
+      - uses: actions/checkout@v7
+        with:
+          path: poc-branch
+
+      - name: Install Rust toolchain + Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream/example
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build the example's Rust library (x86_64)
+        working-directory: upstream/example
+        run: |
+          git -C .. log --oneline -1
+          export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
+          cargo ndk -t x86_64 -P 31 -o android/gradle/app/src/main/jniLibs \
+            build --release --message-format short 2>&1 | tee "$RUNNER_TEMP/build.txt"
+          echo "warnings in src/android/{jni,platform,dispatcher}.rs:"
+          grep -E 'src/android/(jni|platform|dispatcher)\.rs:[0-9]+:[0-9]+: warning' \
+            "$RUNNER_TEMP/build.txt" || echo "none"
+          ls -la android/gradle/app/src/main/jniLibs/*/
+
+      - name: Assemble the APK, with x86_64 in its ABI filter
+        working-directory: upstream/example/android/gradle
+        run: |
+          sed -i 's/abiFilters += listOf("arm64-v8a")/abiFilters += listOf("arm64-v8a", "x86_64")/' \
+            app/build.gradle.kts
+          grep -n 'abiFilters' app/build.gradle.kts
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the example on an emulator and relaunch its activity
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash poc-branch/poc/ci/android-example-smoke.sh upstream/example/android/gradle/app/build/outputs/apk/debug/app-debug.apk out ${{ matrix.expect }}
+
+      - name: Upload screenshots, memory and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: example-android-run-${{ matrix.ref }}
+          path: out/
+          retention-days: 30
+
   ios-example:
     name: iOS example on a simulator (${{ matrix.ref }})
+    if: github.event_name != 'workflow_dispatch' || inputs.only != 'android'
     runs-on: macos-15
     timeout-minutes: 75
     strategy:
