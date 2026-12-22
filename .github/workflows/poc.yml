@@ -214,12 +214,13 @@ jobs:
       - name: Build the example's Rust library (x86_64)
         working-directory: upstream/example
         run: |
+          set -o pipefail
           git -C .. log --oneline -1
           export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
           cargo ndk -t x86_64 -P 31 -o android/gradle/app/src/main/jniLibs \
-            build --release --message-format short 2>&1 | tee "$RUNNER_TEMP/build.txt"
+            build --release 2>&1 | tee "$RUNNER_TEMP/build.txt"
           echo "warnings in src/android/{jni,platform,dispatcher}.rs:"
-          grep -E 'src/android/(jni|platform|dispatcher)\.rs:[0-9]+:[0-9]+: warning' \
+          grep -B8 -E -- '--> .*src/android/(jni|platform|dispatcher)\.rs:' \
             "$RUNNER_TEMP/build.txt" || echo "none"
           ls -la android/gradle/app/src/main/jniLibs/*/
 

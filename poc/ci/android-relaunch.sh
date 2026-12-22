@@ -75,6 +75,13 @@ check() {
     threads=$(adb shell cat "/proc/$now/status" | awk '/^Threads:/ {print $2}')
     fds=$(adb shell "run-as $pkg ls /proc/$now/fd 2> /dev/null | wc -l" | tr -d '\r ')
     [ "$fds" = 0 ] && fds=n/a
+    # What the open files and the threads are, counted by kind (numbers in
+    # names are replaced by N), to see what a relaunch leaves behind.
+    adb shell "run-as $pkg ls -l /proc/$now/fd 2> /dev/null" | tr -d '\r' |
+      awk 'NF > 2 {print $NF}' | sed -E 's/[0-9]+/N/g' | sort | uniq -c |
+      sort -rn > "$out/relaunch-$n-fds.txt"
+    adb shell ps -T -p "$now" | tr -d '\r' | awk 'NR > 1 {print $NF}' |
+      sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn > "$out/relaunch-$n-threads.txt"
   fi
   # shellcheck disable=SC2059
   printf "$row" "$n. $step" "${now:--}" "${seen:--}" "${crashes:--}" "${pss:--}" \
@@ -135,6 +142,17 @@ adb logcat -d -v time > "$out/relaunch-logcat-all.txt"
   echo
   echo "first panics or crashes of the app:"
   grep -E 'PANIC|Fatal signal|FATAL EXCEPTION' "$out/relaunch-logcat.txt" | head -5
+  # Kinds of open files and threads whose count changed from step 1 to the
+  # last step: "<step 1> -> <last> <kind>".
+  for what in fds threads; do
+    if [ "$n" -gt 1 ] && [ -f "$out/relaunch-1-$what.txt" ] && [ -f "$out/relaunch-$n-$what.txt" ]; then
+      echo "$what that changed from step 1 to step $n:"
+      join -a1 -a2 -e 0 -o 0,1.1,2.1 -1 2 -2 2 \
+        <(awk '{print $1, $2}' "$out/relaunch-1-$what.txt" | sort -k2) \
+        <(awk '{print $1, $2}' "$out/relaunch-$n-$what.txt" | sort -k2) |
+        awk '$2 != $3 {print "  " $2 " -> " $3 "  " $1}'
+    fi
+  done
   echo "mode: $mode, failed: $failed"
 } | tee -a "$out/relaunch.txt"
 if [ "$mode" = survive ] && [ "$failed" != 0 ]; then
