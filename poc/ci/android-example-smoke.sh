@@ -21,6 +21,9 @@ sleep 20
 adb logcat -c
 adb shell am start -W -n "$pkg/dev.gpui.mobile.GpuiActivity"
 sleep 30
+# As in android-relaunch.sh: close a launcher's "isn't responding" dialog.
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
+sleep 1
 adb exec-out screencap -p > "$out/example-launch.png"
 adb logcat -d -v time > "$out/example-logcat-launch.txt"
 if ! adb shell pidof "$pkg" > /dev/null; then

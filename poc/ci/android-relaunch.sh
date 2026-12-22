@@ -53,6 +53,14 @@ printf "$row" step pid windows crashes pss_kb threads fds resumed > "$out/relaun
 # check <step> <windows expected> <front|home>
 # Waits up to 60 s for the app to have opened <windows expected> windows, then
 # records a row. Returns 1 when the step did not go as expected.
+# A slow emulator's launcher often stops responding while it is in the
+# background, and the system's dialog for it would cover the screenshot. The
+# broadcast closes it as its "Wait" button would; the app is not touched.
+close_error_dialogs() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
+  sleep 1
+}
+
 check() {
   local step="$1" want="$2" where="$3" now seen crashes pss threads fds resumed ok=1 i
   for i in $(seq 60); do
@@ -62,6 +70,7 @@ check() {
   done
   # Time for the first frame.
   sleep 3
+  close_error_dialogs
   n=$((n + 1))
   adb exec-out screencap -p > "$out/relaunch-$n.png"
   now=$(adb shell pidof "$pkg" | tr -d '\r')
