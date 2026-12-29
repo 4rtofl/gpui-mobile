@@ -1507,6 +1507,10 @@ impl PlatformWindow for AndroidPlatformWindow {
         }
     }
 
+    fn show_soft_keyboard(&self) {
+        super::jni::show_keyboard_again();
+    }
+
     fn text_input_state_changed(&self, change: gpui::TextInputStateChange) {
         match change {
             gpui::TextInputStateChange::FocusGained => {

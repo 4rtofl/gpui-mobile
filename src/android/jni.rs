@@ -1965,6 +1965,37 @@ pub fn show_keyboard_android(keyboard_type: crate::KeyboardType) {
     }
 }
 
+/// Show the keyboard as a text field is touched, whether or not it had the focus.
+///
+/// The user can put the keyboard away while GPUI keeps the field focused, so no
+/// `FocusGained` follows the next touch. An input session that is still open goes on;
+/// without one, this starts it.
+pub(super) fn show_keyboard_again() {
+    let shown = *SHOWN_KEYBOARD.lock().expect("poisoned");
+    let Some(keyboard_type) = shown else {
+        return show_keyboard_android(crate::KeyboardType::Default);
+    };
+    let again = with_env(|env| {
+        let activity = activity(env)?;
+        let result = env.call_method(
+            &activity,
+            jni::jni_str!("gpuiShowKeyboardAgain"),
+            jni::jni_sig!("()V"),
+            &[],
+        );
+        if result.is_err() {
+            env.exception_clear();
+        }
+        result.map_err(|e| e.to_string())?;
+        Ok(())
+    });
+    if let Err(error) = again {
+        // A host's own Activity may not have it.
+        log::debug!("gpuiShowKeyboardAgain: {error}");
+        show_keyboard_android(keyboard_type);
+    }
+}
+
 /// Hide the software keyboard on Android.
 ///
 /// Invalidates queued IME callbacks and clears the native composition buffer.

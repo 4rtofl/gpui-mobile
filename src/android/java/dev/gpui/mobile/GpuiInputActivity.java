@@ -140,6 +140,18 @@ public class GpuiInputActivity extends NativeActivity {
         });
     }
 
+    /**
+     * Shows the keyboard for the field that already has it, after the user put it away. Input is
+     * not restarted, so nothing changes, the keyboard's own layout included, where it still shows.
+     */
+    public void gpuiShowKeyboardAgain() {
+        runOnUiThread(() -> {
+            if (input == null) return;
+            input.requestFocus();
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input, 0);
+        });
+    }
+
     public void gpuiHideKeyboard(long session) {
         runOnUiThread(() -> {
             if (input == null) return;

@@ -34,7 +34,8 @@
 //!
 //! The Activity must also expose the Java methods `jni.rs` calls back into for the IME
 //! (`gpuiShowKeyboard`, `gpuiHideKeyboard`, `gpuiResetComposition`); `GpuiInputActivity`
-//! in the example project is the reference implementation.
+//! in the example project is the reference implementation. `gpuiShowKeyboardAgain` is
+//! optional: without it, a touch on the field in use starts its input session anew.
 //!
 //! # Threading contract
 //!
