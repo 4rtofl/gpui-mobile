@@ -1872,7 +1872,10 @@ impl PlatformWindow for AndroidPlatformWindow {
         // Android app lifecycle is managed by the system.
     }
 
-    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
+    fn on_hit_test_window_control(
+        &self,
+        _callback: Box<dyn FnMut(gpui::Point<gpui::Pixels>) -> Option<WindowControlArea>>,
+    ) {
         // No window controls on Android.
     }
 
