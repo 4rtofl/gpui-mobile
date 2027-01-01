@@ -619,7 +619,8 @@ pub(crate) struct IosWindow {
     /// Callback for should close
     should_close_callback: RefCell<Option<Box<dyn FnMut() -> bool>>>,
     /// Callback for hit test
-    hit_test_callback: RefCell<Option<Box<dyn FnMut() -> Option<WindowControlArea>>>>,
+    hit_test_callback:
+        RefCell<Option<Box<dyn FnMut(gpui::Point<gpui::Pixels>) -> Option<WindowControlArea>>>>,
     /// Callback for close
     close_callback: RefCell<Option<Box<dyn FnOnce()>>>,
     /// Callback for appearance changes
@@ -1643,7 +1644,10 @@ impl PlatformWindow for IosWindow {
         *self.should_close_callback.borrow_mut() = Some(callback);
     }
 
-    fn on_hit_test_window_control(&self, callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
+    fn on_hit_test_window_control(
+        &self,
+        callback: Box<dyn FnMut(gpui::Point<gpui::Pixels>) -> Option<WindowControlArea>>,
+    ) {
         *self.hit_test_callback.borrow_mut() = Some(callback);
     }
 

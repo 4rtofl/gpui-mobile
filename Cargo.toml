@@ -146,3 +146,11 @@ strip         = true
 [profile.dev]
 opt-level = 0
 debug     = true
+
+# ── 4rtofl's fork of GPUI ────────────────────────────────────────────────────
+# gpui 0.3.0 with right-to-left windows and the changes its FORK.md lists, one of them to a method of
+# `PlatformWindow` this crate implements: it does not build with the gpui of crates.io. Cargo reads
+# `[patch]` from the workspace it builds alone, so an app that depends on this crate patches the same.
+[patch.crates-io]
+gpui = { git = "https://github.com/4rtofl/gpui", rev = "f932877dab365019d20a57cad2520e776ee34e5d" }
+gpui_renderer_wgpu = { git = "https://github.com/4rtofl/gpui", rev = "f932877dab365019d20a57cad2520e776ee34e5d" }

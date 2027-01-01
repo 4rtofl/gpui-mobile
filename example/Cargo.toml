@@ -43,3 +43,8 @@ panic = "abort"
 [profile.dev]
 opt-level = 0
 debug = true
+
+# As in ../Cargo.toml.
+[patch.crates-io]
+gpui = { git = "https://github.com/4rtofl/gpui", rev = "f932877dab365019d20a57cad2520e776ee34e5d" }
+gpui_renderer_wgpu = { git = "https://github.com/4rtofl/gpui", rev = "f932877dab365019d20a57cad2520e776ee34e5d" }
